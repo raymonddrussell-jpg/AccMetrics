@@ -1,0 +1,52 @@
+name: Build EXE + Installer + MSI
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Upgrade pip
+        run: python -m pip install -U pip
+
+      - name: Install app requirements
+        run: pip install -r requirements.txt
+
+      - name: Install PyInstaller
+        run: pip install pyinstaller
+
+      - name: Build portable EXE
+        run: |
+          pip install pyinstaller
+          pyinstaller app_ci.spec
+
+      - name: Install NSIS
+        run: choco install nsis -y
+
+      - name: Build NSIS installer
+        run: makensis AccMetrics.nsi
+
+      - name: Install WiX Toolset
+        run: choco install wixtoolset -y
+
+      - name: Build MSI
+        run: |
+          "C:\Program Files (x86)\WiX Toolset v3.11\bin\candle.exe" AccMetrics.wxs -out AccMetrics.wixobj
+          "C:\Program Files (x86)\WiX Toolset v3.11\bin\light.exe" AccMetrics.wixobj -out AccMetrics.msi
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: AccMetrics-Installers
+          path: |
+            dist/AccMetrics/AccMetrics.exe
+            AccMetrics-Setup-*.exe
+            AccMetrics.msi
